@@ -80,7 +80,7 @@ class PdfsScreen(Screen):
             )
             return
 
-        self.show_status("Generando...")
+        self.show_status("Generando... La primera vez puede tardar un minuto.")
         self.generate(self.selected_pdf, text, self.user.name)
 
     @work(thread=True, exclusive=True)
@@ -89,7 +89,9 @@ class PdfsScreen(Screen):
         try:
             positions = certificates.find_text_positions(pdf, text)
             if positions:
-                output = certificates.generate_modified_pdf(pdf, positions, name)
+                output = certificates.generate_modified_pdf(
+                    pdf, positions, text, name
+                )
                 message = f"Generado: {output}"
             else:
                 message = f"No se encontró '{text}' en {pdf.name}."

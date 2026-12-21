@@ -2,9 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pymupdf
 from textual.widgets import Input, OptionList, Static
 
+from certeditor import ocr
 from certeditor.certificates import Certificates
 from certeditor.database import db
 from certeditor.models import MODELS, FilesPaths, Users
@@ -21,6 +23,20 @@ def create_pdf(path, *lines, fontsize=20, spacing=40):
         page = doc.new_page()
         for index, line in enumerate(lines):
             page.insert_text((72, 100 + index * spacing), line, fontsize=fontsize)
+        doc.save(path)
+
+
+def create_image_pdf(path, text, hidden_text=False):
+    """Create a page that is a picture, like a scan or an exported design."""
+    with pymupdf.open() as design, pymupdf.open() as doc:
+        page = design.new_page(width=600, height=300)
+        page.draw_rect(page.rect, fill=(0.1, 0.1, 0.2))
+        page.insert_text((60, 150), text, fontsize=30, color=(1, 0.9, 0.5))
+        picture = page.get_pixmap(dpi=200)
+        page = doc.new_page(width=600, height=300)
+        page.insert_image(page.rect, stream=picture.tobytes("jpeg", jpg_quality=60))
+        if hidden_text:
+            page.insert_text((60, 150), text, fontsize=30, render_mode=3)
         doc.save(path)
 
 
@@ -68,7 +84,7 @@ class CertificatesTests(Workspace):
     def generate(self, source, text, new_text):
         certificates = Certificates()
         positions = certificates.find_text_positions(source, text)
-        return certificates.generate_modified_pdf(source, positions, new_text)
+        return certificates.generate_modified_pdf(source, positions, text, new_text)
 
     def test_list_pdfs_returns_only_sorted_pdfs(self):
         create_pdf(self.folder / "a.PDF", "x")
@@ -106,6 +122,43 @@ class CertificatesTests(Workspace):
             page = doc[0]
             right = max(word[2] for word in page.get_text("words"))
             self.assertLessEqual(right, page.rect.x1)
+
+
+class OcrTests(Workspace):
+    def test_ranges_ignore_case_accents_and_spacing(self):
+        self.assertEqual(ocr.find_ranges("Para JUAN  PÉREZ.", "juan perez"), [(5, 11)])
+        self.assertEqual(ocr.find_ranges("Ana y Ana", "ana"), [(0, 3), (6, 3)])
+        self.assertEqual(ocr.find_ranges("Ana", "Beto"), [])
+
+    @unittest.skipIf(ocr.Vision is None, "Apple Vision is only available on macOS")
+    def test_replaces_text_inside_an_image(self):
+        for hidden_text in (False, True):
+            with self.subTest(hidden_text=hidden_text):
+                source = self.folder / f"image_{hidden_text}.pdf"
+                create_image_pdf(source, "Juan Perez", hidden_text)
+                certificates = Certificates()
+                positions = certificates.find_text_positions(source, "juan pérez")
+                self.assertEqual([p["source"] for p in positions], ["image"])
+                output = certificates.generate_modified_pdf(
+                    source, positions, "juan perez", "Ana"
+                )
+
+                self.assertEqual(read_pdf(output).strip(), "Ana")
+                self.assertEqual(certificates.find_text_positions(output, "Juan"), [])
+                self.assertEqual(len(certificates.find_text_positions(output, "Ana")), 1)
+                with pymupdf.open(output) as doc:
+                    # The old name was wider, so its tail must be plain background
+                    tail = doc[0].get_pixmap(dpi=144, clip=(130, 120, 260, 165))
+                    pixels = np.frombuffer(tail.samples, np.uint8)
+                    self.assertLess(int(np.ptp(pixels.reshape(-1, 3), axis=0).max()), 6)
+
+    def test_platzi_diplomas_are_rejected(self):
+        source = self.folder / "diploma.pdf"
+        with pymupdf.open(self.pdf) as doc:
+            doc.set_metadata({"author": "Platzi"})
+            doc.save(source)
+        with self.assertRaisesRegex(ValueError, "Platzi"):
+            Certificates().find_text_positions(source, "Juan")
 
 
 class AppTests(Workspace):

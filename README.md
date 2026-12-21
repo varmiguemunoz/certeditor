@@ -1,6 +1,6 @@
 # 📜 certeditor
 
-Reemplaza texto en tus certificados PDF por tu nombre, desde la terminal.
+Reemplaza texto en tus documentos PDF por tu nombre, desde la terminal.
 
 Escribes la frase que quieres cambiar, certeditor la busca en el PDF y genera una copia nueva con tu nombre. El archivo original no se modifica.
 
@@ -37,8 +37,10 @@ Tu nombre y tu carpeta quedan guardados para la próxima vez.
 
 ## 💡 Ten en cuenta
 
-- 🔤 El texto nuevo usa Helvetica y conserva el tamaño y el color del original.
-- 🖼️ Solo funciona con texto real, no con PDFs escaneados como imagen.
+- 🔤 El texto nuevo conserva el color y usa la fuente más parecida que tengas instalada. Si instalas la fuente original, usará esa.
+- 📏 Si tu nombre es más largo que el espacio disponible, se reduce el tamaño para que quepa.
+- 🖼️ Funciona con texto real y con PDFs que son una imagen, gracias al OCR de macOS. La primera vez puede tardar un minuto.
+- 🎓 No modifica diplomas emitidos por Platzi: pide la corrección a Platzi.
 - 🔒 Todo ocurre en tu computadora: tus PDFs no se suben a ningún lado.
 
 ## 🔄 Actualizar o desinstalar

@@ -1,11 +1,14 @@
 [project]
 name = "certeditor"
 version = "0.1.0"
-description = "Change the name of your platzi certificates"
+description = "Replace text in your PDF documents with your name"
 requires-python = ">=3.12"
 dependencies = [
+    "fonttools>=4.69.1",
+    "numpy>=2.5.5",
     "peewee>=4.5.3",
     "pymupdf>=2.3",
+    "pyobjc-framework-vision>=13.1 ; sys_platform == 'darwin'",
     "textual>=8.2.8",
 ]
 
