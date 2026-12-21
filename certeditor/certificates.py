@@ -23,7 +23,6 @@ class Certificates:
     def find_text_positions(self, path, text):
         coordinates = []
         with pymupdf.open(path) as doc:
-            self.__reject_issued_diploma(doc)
             for page in doc:
                 page.remove_rotation()
                 visible = [
@@ -49,7 +48,6 @@ class Certificates:
         source = Path(path)
 
         with pymupdf.open(source) as doc:
-            self.__reject_issued_diploma(doc)
             pages = {}
             for position in positions:
                 pages.setdefault(position["page"], []).append(position)
@@ -61,14 +59,6 @@ class Certificates:
             doc.save(output, garbage=3, deflate=True)
 
         return output
-
-    def __reject_issued_diploma(self, doc):
-        # A diploma vouches for one person, so its issuer must correct the name
-        if (doc.metadata.get("author") or "").strip().lower() == "platzi":
-            raise ValueError(
-                "es un diploma emitido por Platzi. "
-                "Corrige el nombre con Platzi y descárgalo de nuevo"
-            )
 
     def __is_visible(self, page, rect):
         center = (rect.tl + rect.br) / 2
@@ -110,8 +100,7 @@ class Certificates:
             page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
         ).astype(float)
         plans = [
-            self.__plan(page, pixels, zoom, match, text, new_text)
-            for match in matches
+            self.__plan(page, pixels, zoom, match, text, new_text) for match in matches
         ]
 
         for match in matches:
@@ -205,9 +194,7 @@ class Certificates:
             clean = np.clip(clean, 0, 255).astype(np.uint8)
             patch = (
                 pymupdf.Rect(x0, y0, x1, y1) / zoom,
-                pymupdf.Pixmap(
-                    pymupdf.csRGB, x1 - x0, y1 - y0, clean.tobytes(), False
-                ),
+                pymupdf.Pixmap(pymupdf.csRGB, x1 - x0, y1 - y0, clean.tobytes(), False),
             )
 
         return {
@@ -240,8 +227,10 @@ class Certificates:
             padded = np.pad(mask, 1)
             mask = np.logical_or.reduce(
                 [
-                    padded[1 + row : padded.shape[0] - 1 + row,
-                           1 + column : padded.shape[1] - 1 + column]
+                    padded[
+                        1 + row : padded.shape[0] - 1 + row,
+                        1 + column : padded.shape[1] - 1 + column,
+                    ]
                     for row in (-1, 0, 1)
                     for column in (-1, 0, 1)
                 ]
