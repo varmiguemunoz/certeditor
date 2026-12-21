@@ -21,7 +21,10 @@ class NameScreen(Screen):
         yield Footer()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
-        # TODO: validar que el nombre no esté vacío
-        # TODO: guardar con save_user(event.value)
-        # TODO: abrir la pantalla de carpeta con self.app.switch_screen("folder")
-        pass
+        name = event.value.strip()
+        if not name:
+            self.notify("Escribe tu nombre para continuar.", severity="warning")
+            return
+
+        self.app.user_id = self.app.repository.save_user(name)
+        self.app.switch_screen("folder")

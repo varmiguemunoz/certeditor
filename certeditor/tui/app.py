@@ -1,6 +1,8 @@
 from textual.app import App
 from textual.theme import Theme
 
+from certeditor.certificates import Certificates
+from certeditor.repository import SQLiteRepository
 from certeditor.tui.screens.folder import FolderScreen
 from certeditor.tui.screens.name import NameScreen
 from certeditor.tui.screens.pdfs import PdfsScreen
@@ -31,20 +33,30 @@ class CertEditorApp(App):
         "name": NameScreen,
         "folder": FolderScreen,
         "pdfs": PdfsScreen,
-        "settings": SettingsScreen,
     }
 
     BINDINGS = [
         ("ctrl+q", "quit", "Salir"),
     ]
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.repository = SQLiteRepository()
+        self.certificates = Certificates()
+        self.user_id: int | None = None
+
     def on_mount(self) -> None:
         self.register_theme(CERTEDITOR_THEME)
         self.theme = "certeditor"
-        # TODO: decidir la primera pantalla con get_user y get_files_path
-        # sin usuario -> "name", sin carpeta -> "folder", con ambos -> "pdfs"
-        self.push_screen("name")
+
+        user = self.repository.get_user()
+        if user is None:
+            self.push_screen("name")
+            return
+
+        self.user_id = user.id
+        folder = self.repository.get_files_path()
+        self.push_screen("folder" if folder is None else "pdfs")
 
     def action_open_settings(self) -> None:
-        self.push_screen("settings")
-
+        self.push_screen(SettingsScreen())

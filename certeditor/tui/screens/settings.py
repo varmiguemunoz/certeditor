@@ -1,7 +1,11 @@
+from pathlib import Path
+
 from textual.app import ComposeResult
 from textual.containers import Center, Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Input, Static
+
+from certeditor.tui.screens.folder import FolderScreen
 
 
 class SettingsScreen(Screen):
@@ -27,13 +31,34 @@ class SettingsScreen(Screen):
                     yield Button("Guardar", id="save-settings", variant="primary")
         yield Footer()
 
-    def on_screen_resume(self) -> None:
-        # TODO: precargar #settings-name con get_user
-        # TODO: precargar #settings-folder con get_files_path
-        pass
+    def on_mount(self) -> None:
+        user = self.app.repository.get_user()
+        folder = self.app.repository.get_files_path()
+        self.query_one("#settings-name", Input).value = user.name if user else ""
+        self.query_one("#settings-folder", Input).value = folder.path if folder else ""
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        # TODO: "choose-folder" abre la pantalla de carpeta
-        # TODO: "save-settings" guarda con save_user y save_files_path y vuelve
-        # TODO: "cancel-settings" vuelve sin guardar con self.app.pop_screen()
-        pass
+        match event.button.id:
+            case "choose-folder":
+                self.app.push_screen(FolderScreen(pick_only=True), self.set_folder)
+            case "cancel-settings":
+                self.app.pop_screen()
+            case "save-settings":
+                self.save()
+
+    def set_folder(self, path) -> None:
+        if path is not None:
+            self.query_one("#settings-folder", Input).value = str(path)
+
+    def save(self) -> None:
+        name = self.query_one("#settings-name", Input).value.strip()
+        folder = self.query_one("#settings-folder", Input).value.strip()
+        path = Path(folder).expanduser()
+        if not name or not folder or not path.is_dir():
+            self.notify("Revisa el nombre y la carpeta.", severity="warning")
+            return
+        self.app.user_id = self.app.repository.save_user(name)
+        self.app.repository.save_files_path(str(path), self.app.user_id)
+        self.app.pop_screen()
+        if isinstance(self.app.screen, FolderScreen):
+            self.app.switch_screen("pdfs")

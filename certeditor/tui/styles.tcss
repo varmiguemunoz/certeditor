@@ -169,6 +169,10 @@ DirectoryTree > .directory-tree--folder {
     height: 1fr;
 }
 
+#target-panel {
+    margin-top: 1;
+}
+
 #status-panel {
     margin-top: 1;
 }
